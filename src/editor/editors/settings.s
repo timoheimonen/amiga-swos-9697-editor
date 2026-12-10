@@ -1,4 +1,4 @@
-; SWOS 96-97 In-Game Editors V0.94b
+; SWOS 96-97 In-Game Editors V0.95b
 ; Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 ; Licensed under the MIT License. See the LICENSE file for details.
 ;
@@ -277,6 +277,14 @@ mode_places:
 mode_numbers:
         move.w  #1,TS_SWAP(a4)
 mode_show:
+        move.w  TS_CHOICE(a4),d2
+        bmi.s   .modes
+        move.w  #-1,TS_CHOICE(a4)
+        addq.w  #INDEX_FIRST_ROW,d2
+        moveq   #UI_NORMAL,d3
+        suba.l  a0,a0
+        bsr.l   dialog_set
+.modes:
         bsr.w   draw_modes
         bsr.w   status_default
         bsr.w   draw_status

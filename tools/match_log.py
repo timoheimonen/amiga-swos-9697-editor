@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SWOS 96-97 In-Game Editors V0.94b
+# SWOS 96-97 In-Game Editors V0.95b
 # Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 # Licensed under the MIT License. See the LICENSE file for details.
 """The match log on the host: records, merging and tables.
@@ -170,7 +170,9 @@ class Record:
     @property
     def fingerprint(self) -> str:
         db = self.database
-        return "ORIGINAL" if db["kind"] == "original" else f"{db['label']} {db['crc32']}"
+        if db["kind"] == "original":
+            return "ORIGINAL"
+        return f"{db['label'] or 'EDITED'} {db['crc32']}"
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -361,7 +363,10 @@ def scan_log(data: bytes, source: str = LOG_NAME) -> tuple[list[Record], list[Pr
 def read_log(path: Path) -> tuple[list[Record], list[Problem]]:
     path = Path(path)
     if path.is_dir():
-        path = path / LOG_NAME
+        candidate = path / LOG_NAME
+        if not candidate.exists():
+            candidate = next((p for p in path.iterdir() if p.is_file() and p.name.upper() == LOG_NAME), candidate)
+        path = candidate
     return scan_log(path.read_bytes(), str(path))
 
 

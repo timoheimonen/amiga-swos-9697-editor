@@ -1,4 +1,4 @@
-; SWOS 96-97 In-Game Editors V0.94b
+; SWOS 96-97 In-Game Editors V0.95b
 ; Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 ; Licensed under the MIT License. See the LICENSE file for details.
 ;
@@ -35,7 +35,7 @@
         xdef    defload_action, load_dialog
         xref    editor_base, editor_image
         xref    screen_run
-        xref    dialog_open, dialog_poll, dialog_draw
+        xref    dialog_open, dialog_poll, dialog_draw, dialog_focus, dialog_focused
         xref    message_title, message_line, message_lines
         xref    message_open, message_poll, message_storage_reason
         xref    definition_check_file, definition_identity, db_identity_old
@@ -44,7 +44,7 @@
         xref    slot_list
         xref    storage_list, storage_size, storage_read, storage_read_part
         xref    text_copy, text_copy_max, text_decimal, text_hex32, text_pad
-        xref    cancel_text, previous_text
+        xref    cancel_text, previous_text, next_text
 
 TOP                     equ 8
 HEIGHT                  equ 256
@@ -114,14 +114,13 @@ load_open:
         lea     LIST_WORK_OFFSET(a5),a1
         move.l  #LIST_WORK_RECORDS,d1
         bsr.l   storage_list            ; D1 = names
-        bne.s   .listed
+        bne.s   .list_failed
         cmpi.l  #LIST_WORK_RECORDS,d1
         bls.s   .filter
         move.l  #LIST_WORK_RECORDS,d1
 .filter:
         bsr.w   keep_definitions        ; DF_COUNT
         bsr.w   sort_definitions
-.listed:
         tst.w   DF_COUNT(a4)
         bne.w   show_list
         lea     title_text(pc),a0
@@ -129,6 +128,15 @@ load_open:
         lea     none_lines(pc),a0
         moveq   #0,d0
         bsr.l   message_lines
+        move.w  #STEP_EMPTY,DF_STEP(a4)
+        bra.w   open_message
+.list_failed:
+        lea     title_not_loaded(pc),a0
+        bsr.l   message_title
+        moveq   #0,d1                   ; a read
+        bsr.l   message_storage_reason
+        moveq   #0,d0
+        bsr.l   message_line
         move.w  #STEP_EMPTY,DF_STEP(a4)
         bra.w   open_message
 
@@ -404,10 +412,15 @@ load_tick:
         rts
 .previous:
         subi.w  #ROWS,DF_PAGE(a4)
-        bra.w   show_list
+        bpl.s   .page
+        clr.w   DF_PAGE(a4)
+.page:
+        moveq   #INDEX_NEXT,d1
+        bra.s   page_shown
 .next:
         addi.w  #ROWS,DF_PAGE(a4)
-        bra.w   show_list
+        moveq   #INDEX_PREVIOUS,d1
+        bra.s   page_shown
 .message:
         bsr.l   message_poll
         bmi.s   .stay
@@ -416,6 +429,24 @@ load_tick:
         moveq   #1,d0
         rts
 .stay:
+        moveq   #0,d0
+        rts
+
+; page_shown: another page of the list. D1.w = the page button that takes
+; the focus when the one chosen with Fire has reached its end of the list.
+page_shown:
+        bsr.l   dialog_focused
+        move.w  d0,d3
+        move.w  d1,d4
+        bsr.w   show_list
+        cmpi.w  #INDEX_PREVIOUS,d3
+        bcs.s   .done                   ; chosen with its key from a row
+        bsr.l   dialog_focused
+        cmp.w   d0,d3
+        beq.s   .done
+        move.w  d4,d1
+        bsr.l   dialog_focus
+.done:
         moveq   #0,d0
         rts
 
@@ -792,5 +823,4 @@ page_text:              dc.b    ', PAGE ',0
 of_text:                dc.b    ' OF ',0
 family_names:           dc.b    'LEAGUE',0,'CUP',0,'TOURNAMENT',0
 def_suffix:             dc.b    '.DEF'
-next_text:              dc.b    'NE_XT',0
         even

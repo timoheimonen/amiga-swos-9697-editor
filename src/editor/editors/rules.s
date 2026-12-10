@@ -1,4 +1,4 @@
-; SWOS 96-97 In-Game Editors V0.94b
+; SWOS 96-97 In-Game Editors V0.95b
 ; Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 ; Licensed under the MIT License. See the LICENSE file for details.
 ;
@@ -353,9 +353,8 @@ head_line:
         lea     teams_in(pc),a0
         bsr.l   text_copy
         move.w  d1,d0
-        bsr.l   text_decimal
         movea.l a6,a0
-        bsr.l   text_copy
+        bsr.s   plural
         move.w  d2,d0
         ; then the away goals line
         bsr.s   line
@@ -479,8 +478,8 @@ cup_of:                 dc.b    'CUP OF ',0
 tournament_of:          dc.b    'TOURNAMENT OF ',0
 teams_text:             dc.b    ' TEAMS',0
 teams_in:               dc.b    ' TEAMS IN ',0
-rounds_text:            dc.b    ' ROUNDS',0
-stages_text:            dc.b    ' STAGES',0
+rounds_text:            dc.b    ' ROUND',0
+stages_text:            dc.b    ' STAGE',0
 meet_text:              dc.b    'TEAMS MEET ',0
 time_text:              dc.b    ' TIME',0
 comma:                  dc.b    ', ',0

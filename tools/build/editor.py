@@ -1,4 +1,4 @@
-# SWOS 96-97 In-Game Editors V0.94b
+# SWOS 96-97 In-Game Editors V0.95b
 # Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 # Licensed under the MIT License. See the LICENSE file for details.
 """The editor image: the file Editor.bin of the WHDLoad install.
@@ -86,8 +86,8 @@ EXTENDED_PAGES = {
                     + [(entry, "LEFT") for entry in (5, 6, 7, 9, 10, 11)]
                     + [(entry, "RIGHT") for entry in TEAM_NAME_ROWS], [20, 21]),
     "DIY_TYPE": ("diy_type_template", 5, [(3, "DOWN"), (4, "UP")], []),
-    "DIY_LEAGUE": ("diy_league_template", 24, [(21, "LEFT"), (21, "RIGHT")], [20, 21]),
-    "DIY_CUP": ("diy_cup_template", 52, [(49, "LEFT"), (49, "RIGHT")], [48, 49]),
+    "DIY_LEAGUE": ("diy_league_template", 24, [(20, "UP"), (21, "LEFT"), (21, "RIGHT")], [20, 21]),
+    "DIY_CUP": ("diy_cup_template", 52, [(48, "UP"), (49, "LEFT"), (49, "RIGHT")], [48, 49]),
     "DIY_TOURNAMENT": ("diy_tournament_template", 93, [(89, "DOWN"), (90, "DOWN"), (91, "DOWN")],
                        [89, 90]),
 }
@@ -126,6 +126,21 @@ def editor_constants(exe: Executable, caps: dict, gen: Path) -> dict:
                 raise BuildError(f"{symbol} entry {entry} has no action operand of its own")
             values[f"{page}_ACTION_{entry}"] = source - start
         pages[page] = {"symbol": symbol, "prefix": prefix, "menu": menu, "offsets": offsets}
+    # The FIRST KIT (entries 4-7) and SECOND KIT (entries 8-11) blocks each
+    # begin with $FC1A x_shift, y_shift; export the low-byte offset of their
+    # x_shift so menus_init can nudge the kit column right, clear of EDIT.
+    team_info = pages["TEAM_EDITOR"]
+    team_start = caps[team_info["symbol"]] - base
+    team_prefix = team_info["prefix"]
+    for label, entry in (("FIRST_KIT", 4), ("SECOND_KIT", 8)):
+        shift_offset = team_info["menu"]["entries"][entry]["source_start"] - team_start - 6
+        if shift_offset < 0 or team_prefix[shift_offset:shift_offset + 2] != b"\xfc\x1a":
+            raise BuildError(f"team_editor_template: expected $FC1A shift before entry {entry}")
+        x_shift = int.from_bytes(team_prefix[shift_offset + 2:shift_offset + 4], "big")
+        if x_shift != 0x00D3:
+            raise BuildError(f"team_editor_template: unexpected {label} x shift ${x_shift:04X}")
+        values[f"TEAM_EDITOR_{label}_SHIFT_X"] = shift_offset + 3
+    values["TEAM_EDITOR_KIT_SHIFT_X_ORIG"] = 0x00D3
     if caps["main_menu_restore_noop"] != pages["MAIN_MENU"]["menu"]["restore"]:
         raise BuildError("native main-menu restore callback differs from the reference release")
     # The SWOS2 identity every database manifest carries.
@@ -287,6 +302,10 @@ def check_team_rows(menu: dict, native: int) -> None:
     from the row's name and leading on to the kit the name led to."""
     entries = menu["entries"]
     kits_x = min(entries[e]["geometry"][0] for e in (5, 6, 7, 9, 10, 11))
+    kits_end = max(entries[e]["geometry"][0] + entries[e]["geometry"][2] for e in (5, 6, 7, 9, 10, 11))
+    patterns_x = min(entries[e]["geometry"][0] for e in range(12, 20))
+    if kits_end >= patterns_x:
+        raise BuildError("TEAM_EDITOR: kits overlap the kit pattern buttons")
     decorations_end = max(e["geometry"][0] + e["geometry"][2] for e in entries[55:58])
     for row, name in enumerate(TEAM_NAME_ROWS):
         action = entries[native + row]
@@ -300,8 +319,8 @@ def check_team_rows(menu: dict, native: int) -> None:
 
 
 # Own screens: dialog descriptors of the image (dialog.i) and their limits.
-DIALOGS = ("database_dialog", "group_dialog", "ok_dialog", "ask_dialog",
-           "settings_dialog", "player_dialog", "rules_dialog", "save_dialog", "load_dialog")
+DIALOGS = ("database_dialog", "group_dialog", "cups_dialog", "ok_dialog", "ask_dialog",
+           "settings_dialog", "player_dialog", "pick_dialog", "rules_dialog", "save_dialog", "load_dialog")
 def ui_list_size(data: bytes, offset: int, image_length: int, caps: dict, name: str) -> int:
     """Walk a UI command list (ui.i); returns its byte size. Coordinates must
     lie on the band of the screen, opcodes must be known."""
