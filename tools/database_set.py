@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SWOS 96-97 In-Game Editors V0.94b
+# SWOS 96-97 In-Game Editors V0.95b
 # Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 # Licensed under the MIT License. See the LICENSE file for details.
 """Database mode on the host: the edited database set, link files, CSV and
@@ -1413,12 +1413,39 @@ def _apply_players_csv(groups: dict[int, bytearray], nationality: dict[str, int]
         data[2 + ordinal * TEAM_SIZE:2 + (ordinal + 1) * TEAM_SIZE] = team
 
 
+def _merge_value(base, csv_val, json_val, label: str, item_names: tuple[str, ...] | None = None):
+    """Three-way merge of one field (or element-by-element for a list field):
+    returns (changed_from_json, merged_value). Raises ValueError when CSV,
+    JSON and base are all three distinct."""
+    if isinstance(base, list):
+        merged = list(json_val)
+        changed = False
+        for i, (a, b, c) in enumerate(zip(base, csv_val, json_val)):
+            if b == a or b == c:
+                continue
+            if c == a:
+                merged[i] = b
+                changed = True
+            else:
+                elem = f"{label.rsplit(' ', 1)[0]} {item_names[i]}" if item_names else f"{label}[{i}]"
+                raise ValueError(f"{elem}: JSON has {c!r} and CSV has {b!r} "
+                                 "(both differ from the install; import one of them)")
+        return changed, merged
+    if csv_val == base or csv_val == json_val:
+        return False, json_val
+    if json_val == base:
+        return True, csv_val
+    raise ValueError(f"{label}: JSON has {json_val!r} and CSV has {csv_val!r} "
+                     "(both differ from the install; import one of them)")
+
+
 def carry_changes(before: dict[int, bytes], after: dict[int, bytes], onto: dict[int, bytes]) -> dict[int, bytes]:
     """onto with every team and player field in which after differs from
-    before: the changes of one view of the teams (CSV files against the
-    install) put on top of another view (the JSON files of the same
-    export), so an unchanged view never takes the other's edits back."""
+    before (three-way merge with before as the base, merging list fields per
+    element). When before, after and onto all hold different values for the
+    same field, raises ValueError instead of silently overwriting JSON."""
     result = {group: bytearray(raw) for group, raw in onto.items()}
+    special_names = tuple(f"{s}_special" for s in SKILLS)
     for group, raw in after.items():
         if raw == before[group]:
             continue
@@ -1428,16 +1455,33 @@ def carry_changes(before: dict[int, bytes], after: dict[int, bytes], onto: dict[
             start = 2 + ordinal * TEAM_SIZE
             team = bytearray(result[group][start:start + TEAM_SIZE])
             where = f"group {group} team {ordinal}"
-            a, b = team_fields(old), team_fields(new)
-            set_team_fields(team, {name: b[name] for name in TEAM_FIELDS if a[name] != b[name]}, where)
+            a, b, c = team_fields(old), team_fields(new), team_fields(bytes(team))
+            team_updates = {}
+            for name in TEAM_FIELDS:
+                if a[name] == b[name]:
+                    continue
+                changed, merged = _merge_value(a[name], b[name], c[name], f"{where} {name}")
+                if changed:
+                    team_updates[name] = merged
+            if team_updates:
+                set_team_fields(team, team_updates, where)
             for slot in range(16):
                 pa = player_fields(old[PLAYERS + slot * PLAYER_SIZE:PLAYERS + (slot + 1) * PLAYER_SIZE])
                 pb = player_fields(new[PLAYERS + slot * PLAYER_SIZE:PLAYERS + (slot + 1) * PLAYER_SIZE])
-                fields = {name: pb[name] for name in PLAYER_FIELDS if pa[name] != pb[name]}
-                if "rating" in fields and pb["rating"] is None:
-                    del fields["rating"]
-                if fields:
-                    set_player_fields(team, slot, fields, f"{where} slot {slot}")
+                pc = player_fields(bytes(team[PLAYERS + slot * PLAYER_SIZE:PLAYERS + (slot + 1) * PLAYER_SIZE]))
+                player_updates = {}
+                slot_where = f"{where} slot {slot}"
+                for name in PLAYER_FIELDS:
+                    if pa[name] == pb[name]:
+                        continue
+                    if name == "rating" and pb["rating"] is None:
+                        continue
+                    names = SKILLS if name == "skills" else special_names if name == "specialties" else None
+                    changed, merged = _merge_value(pa[name], pb[name], pc[name], f"{slot_where} {name}", names)
+                    if changed:
+                        player_updates[name] = merged
+                if player_updates:
+                    set_player_fields(team, slot, player_updates, slot_where)
             result[group][start:start + TEAM_SIZE] = team
     return {group: bytes(raw) for group, raw in result.items()}
 

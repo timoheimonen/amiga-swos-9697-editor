@@ -1,5 +1,33 @@
 # Changelog
 
+## V0.95b 10-12-2026
+
+UI polish and host-tool fixes.
+
+- Team page: moved the FIRST KIT and SECOND KIT column right by five pixels so
+  SECOND KIT no longer touches the ninth row's EDIT button.
+- LOAD DEFINITION: NEXT now uses the same N key as the other lists, reaching
+  the first or last page moves the highlight to the page button that still
+  works, and a directory read error is reported instead of saying there are no
+  definitions.
+- TEAM SETTINGS: switching between SWAP PLACES and SWAP NUMBERS clears a
+  half-finished row choice so the highlight and status line stay in step.
+- DIY COMPETITION: pressing UP from CHOOSE TEAMS on the league and cup setup
+  pages now reaches RULES directly above it.
+- RULES: a one-round cup and a one-stage tournament now show `1 ROUND` and
+  `1 STAGE` instead of the plural.
+- Fixed in `patch.py` and `match_log.py`: `MACHINE.CFG`, `TACTICS.CFG`,
+  `MATCHES.LOG`, `.TAC` and `.DEF` files in `data/` are now matched
+  case-insensitively, so lower-case filenames work on case-sensitive
+  filesystems (`list`, `import`, `--replace`, backups, `results` and `machine`).
+- Fixed in `patch.py results`: unlabeled edited databases now show
+  `EDITED <CRC-32>` in `matches.csv` and mixed-database warnings instead of a
+  leading space.
+- Fixed in `patch.py` (`import` and `db import`): importing JSON and CSV views
+  together now merges kit and skill lists per element and refuses three-way
+  conflicts (where the install, JSON and CSV all hold different values for the
+  same field) instead of silently overwriting JSON edits with stale CSV values.
+
 ## V0.94b 12-11-2026
 
 The same fingerprint for the same database, and easier exchange of data.

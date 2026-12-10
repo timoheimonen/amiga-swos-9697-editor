@@ -1,4 +1,4 @@
-; SWOS 96-97 In-Game Editors V0.94b
+; SWOS 96-97 In-Game Editors V0.95b
 ; Copyright (c) 2026 Timo Heimonen <timo.heimonen@proton.me>
 ; Licensed under the MIT License. See the LICENSE file for details.
 ;
@@ -136,7 +136,9 @@ page_extensions:
         dc.w    0                       ; init callback
         dc.l    database_menu_init
         EXTENSION team_editor_template,TEAM_EDITOR_PREFIX_SIZE,TEAM_EDITOR_PREFIX_CRC32,WORK_TEAM_EDITOR,0,team_editor_tail
-        dc.w    25
+        dc.w    27
+        dc.w    TEAM_EDITOR_FIRST_KIT_SHIFT_X,TEAM_EDITOR_KIT_SHIFT_X_ORIG+5
+        dc.w    TEAM_EDITOR_SECOND_KIT_SHIFT_X,TEAM_EDITOR_KIT_SHIFT_X_ORIG+5
         dc.w    TEAM_EDITOR_NAV_20_DOWN,TEAM_SETTINGS_ENTRY
         dc.w    TEAM_EDITOR_NAV_21_DOWN,TEAM_SETTINGS_ENTRY
         dc.w    TEAM_EDITOR_NAV_22_DOWN,TEAM_SETTINGS_ENTRY
@@ -177,7 +179,8 @@ page_extensions:
         dc.w    0                       ; init callback (natively none)
         dc.l    definition_type_init
         EXTENSION diy_league_template,DIY_LEAGUE_PREFIX_SIZE,DIY_LEAGUE_PREFIX_CRC32,WORK_DIY_LEAGUE,diy_league_init,diy_league_tail
-        dc.w    2
+        dc.w    3
+        dc.w    DIY_LEAGUE_NAV_20_UP,DIY_LEAGUE_ENTRIES
         dc.w    DIY_LEAGUE_NAV_21_LEFT,DIY_LEAGUE_ENTRIES
         dc.w    DIY_LEAGUE_NAV_21_RIGHT,DIY_LEAGUE_ENTRIES+1
         dc.w    3
@@ -188,7 +191,8 @@ page_extensions:
         dc.w    DIY_LEAGUE_ACTION_21    ; OK
         dc.l    definition_ok_league
         EXTENSION diy_cup_template,DIY_CUP_PREFIX_SIZE,DIY_CUP_PREFIX_CRC32,WORK_DIY_CUP,diy_cup_init,diy_cup_tail
-        dc.w    2
+        dc.w    3
+        dc.w    DIY_CUP_NAV_48_UP,DIY_CUP_ENTRIES
         dc.w    DIY_CUP_NAV_49_LEFT,DIY_CUP_ENTRIES
         dc.w    DIY_CUP_NAV_49_RIGHT,DIY_CUP_ENTRIES+1
         dc.w    3
